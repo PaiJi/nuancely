@@ -279,6 +279,14 @@ describe("isTranslatableText", () => {
       isTranslatableText("这是一段纯中文的评论内容", "en", true),
       true,
     );
+    assert.equal(
+      isTranslatableText("これは日本語のテストです", "ja", true),
+      false,
+    );
+    assert.equal(
+      isTranslatableText("이것은 한국어 댓글입니다", "ko", true),
+      false,
+    );
   });
 });
 

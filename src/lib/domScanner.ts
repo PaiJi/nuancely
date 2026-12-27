@@ -21,6 +21,7 @@ const savedRuleStyles = new WeakMap<
 >();
 const ruleStyleRefCounts = new WeakMap<HTMLElement, number>();
 const styledTargetsForEl = new WeakMap<HTMLElement, HTMLElement[]>();
+const activeRuleStyleTargets = new Set<HTMLElement>();
 
 function applyCssTextToElement(target: HTMLElement, cssText: string) {
   let saved = savedRuleStyles.get(target);
@@ -93,11 +94,27 @@ export function applyRuleElementStyles(
     if (!shouldApplyRuleStyleToTarget(target, cssText)) continue;
     applyCssTextToElement(target, cssText);
     ruleStyleRefCounts.set(target, (ruleStyleRefCounts.get(target) ?? 0) + 1);
+    activeRuleStyleTargets.add(target);
     targets.push(target);
   }
   if (targets.length > 0) {
     styledTargetsForEl.set(el, targets);
   }
+}
+
+function restoreSingleRuleStyleTarget(target: HTMLElement) {
+  ruleStyleRefCounts.delete(target);
+  activeRuleStyleTargets.delete(target);
+  const saved = savedRuleStyles.get(target);
+  if (!saved) return;
+  for (const [prop, orig] of saved.entries()) {
+    if (orig.value) {
+      target.style.setProperty(prop, orig.value, orig.priority);
+    } else {
+      target.style.removeProperty(prop);
+    }
+  }
+  savedRuleStyles.delete(target);
 }
 
 export function restoreRuleElementStyles(el: HTMLElement) {
@@ -110,17 +127,13 @@ export function restoreRuleElementStyles(el: HTMLElement) {
       ruleStyleRefCounts.set(target, nextCount);
       continue;
     }
-    ruleStyleRefCounts.delete(target);
-    const saved = savedRuleStyles.get(target);
-    if (!saved) continue;
-    for (const [prop, orig] of saved.entries()) {
-      if (orig.value) {
-        target.style.setProperty(prop, orig.value, orig.priority);
-      } else {
-        target.style.removeProperty(prop);
-      }
-    }
-    savedRuleStyles.delete(target);
+    restoreSingleRuleStyleTarget(target);
+  }
+}
+
+export function restoreAllRuleElementStyles() {
+  for (const target of Array.from(activeRuleStyleTargets)) {
+    restoreSingleRuleStyleTarget(target);
   }
 }
 

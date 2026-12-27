@@ -412,17 +412,35 @@ export function isSameTargetLanguage(
   targetLang: TargetLanguage,
 ): boolean {
   const clean = text.replace(/\s+/g, " ").trim();
+  const letters = clean.match(/\p{L}/gu) ?? [];
+  if (letters.length === 0) return false;
+
   if (targetLang === "zh-CN") {
-    const letters = clean.match(/\p{L}/gu) ?? [];
-    if (letters.length === 0) return false;
     const han = clean.match(/\p{Script=Han}/gu) ?? [];
     if (letters.length < 4) {
       return han.length === letters.length;
     }
-    if (han.length / letters.length > 0.72) {
-      return true;
-    }
+    return han.length / letters.length > 0.72;
   }
+
+  if (targetLang === "ja") {
+    const kana =
+      clean.match(/[\p{Script=Hiragana}\p{Script=Katakana}]/gu) ?? [];
+    if (kana.length === 0) return false;
+    const jpChars =
+      clean.match(/[\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Han}]/gu) ??
+      [];
+    return jpChars.length / letters.length > 0.65;
+  }
+
+  if (targetLang === "ko") {
+    const hangul = clean.match(/\p{Script=Hangul}/gu) ?? [];
+    if (letters.length < 4) {
+      return hangul.length === letters.length;
+    }
+    return hangul.length / letters.length > 0.65;
+  }
+
   return false;
 }
 

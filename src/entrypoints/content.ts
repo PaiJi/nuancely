@@ -11,6 +11,7 @@ import {
   extractSourceText,
   hideOriginalInsideElement,
   isHeadingOrTitle,
+  restoreAllRuleElementStyles,
   restoreOriginalContent,
   safeQueryAll,
   shouldInjectInside,
@@ -1236,6 +1237,7 @@ export default defineContentScript({
       mutationObserver = null;
 
       removeFixStyle();
+      restoreAllRuleElementStyles();
 
       const allRoots = collectRoots(document, ui.shadowHost);
       for (const r of allRoots) {
