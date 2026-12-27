@@ -1,0 +1,139 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*.*.*"
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Dry-run Chrome Web Store submission (verify auth without uploading)"
+        required: false
+        default: true
+        type: boolean
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Build, Release & Publish
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: ".nvmrc"
+
+      - name: Enable Corepack
+        run: corepack enable
+
+      - name: Get Yarn cache directory
+        id: yarn-cache
+        run: echo "dir=$(yarn config get cacheFolder)" >> "$GITHUB_OUTPUT"
+
+      - name: Cache Yarn dependencies
+        uses: actions/cache@v4
+        with:
+          path: ${{ steps.yarn-cache.outputs.dir }}
+          key: ${{ runner.os }}-yarn-${{ hashFiles('yarn.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-yarn-
+
+      - name: Install dependencies
+        run: yarn install --immutable
+
+      - name: Verify tag matches package.json version
+        id: meta
+        run: |
+          PKG_VERSION="$(node -p "JSON.parse(fs.readFileSync('./package.json', 'utf8')).version")"
+          echo "version=${PKG_VERSION}" >> "$GITHUB_OUTPUT"
+          if [[ "${GITHUB_REF_TYPE}" == "tag" ]]; then
+            EXPECTED_TAG="v${PKG_VERSION}"
+            if [[ "${GITHUB_REF_NAME}" != "${EXPECTED_TAG}" ]]; then
+              echo "::error::Git tag '${GITHUB_REF_NAME}' does not match package.json version '${PKG_VERSION}' (expected '${EXPECTED_TAG}')."
+              exit 1
+            fi
+          fi
+
+      - name: Run full checks
+        run: yarn check
+
+      - name: Package Chrome extension ZIP
+        id: pack
+        env:
+          PKG_VERSION: ${{ steps.meta.outputs.version }}
+        run: |
+          rm -f dist/*-chrome.zip
+          yarn zip
+          ZIP_FILE="dist/nuancely-${PKG_VERSION}-chrome.zip"
+          if [[ ! -f "${ZIP_FILE}" ]]; then
+            echo "::error::Expected ZIP artifact '${ZIP_FILE}' was not found."
+            ls -la dist/
+            exit 1
+          fi
+          echo "zip_file=${ZIP_FILE}" >> "$GITHUB_OUTPUT"
+
+      - name: Upload ZIP build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: nuancely-${{ steps.meta.outputs.version }}-chrome
+          path: ${{ steps.pack.outputs.zip_file }}
+          if-no-files-found: error
+
+      - name: Create or update GitHub Release
+        if: github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG_NAME: ${{ github.ref_name }}
+          ZIP_FILE: ${{ steps.pack.outputs.zip_file }}
+        run: |
+          if gh release view "${TAG_NAME}" >/dev/null 2>&1; then
+            gh release upload "${TAG_NAME}" "${ZIP_FILE}" --clobber
+          else
+            gh release create "${TAG_NAME}" "${ZIP_FILE}" \
+              --title "${TAG_NAME}" \
+              --generate-notes \
+              --verify-tag
+          fi
+
+      - name: Submit to Chrome Web Store
+        env:
+          CHROME_EXTENSION_ID: ${{ secrets.CHROME_EXTENSION_ID }}
+          CHROME_PUBLISHER_ID: ${{ secrets.CHROME_PUBLISHER_ID }}
+          CHROME_SERVICE_ACCOUNT_CLIENT_EMAIL: ${{ secrets.CHROME_SERVICE_ACCOUNT_CLIENT_EMAIL }}
+          CHROME_SERVICE_ACCOUNT_PRIVATE_KEY: ${{ secrets.CHROME_SERVICE_ACCOUNT_PRIVATE_KEY }}
+          ZIP_FILE: ${{ steps.pack.outputs.zip_file }}
+          IS_WORKFLOW_DISPATCH: ${{ github.event_name == 'workflow_dispatch' }}
+          INPUT_DRY_RUN: ${{ inputs.dry_run }}
+        run: |
+          if [[ -z "${CHROME_EXTENSION_ID}" ]]; then
+            echo "::notice::Skipped Chrome Web Store submission because CHROME_EXTENSION_ID secret is not configured yet."
+            {
+              echo "### Chrome Web Store Submission Skipped"
+              echo ""
+              echo "\`CHROME_EXTENSION_ID\` is not configured in GitHub Actions Secrets yet."
+              echo "Download \`${ZIP_FILE}\` from the GitHub Release or workflow artifacts for your initial manual upload to the Chrome Web Store."
+            } >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+
+          export CHROME_SERVICE_ACCOUNT_PRIVATE_KEY="${CHROME_SERVICE_ACCOUNT_PRIVATE_KEY//\\n/$'\n'}"
+
+          EXTRA_ARGS=()
+          if [[ "${IS_WORKFLOW_DISPATCH}" == "true" && "${INPUT_DRY_RUN}" == "true" ]]; then
+            EXTRA_ARGS+=(--dry-run)
+          fi
+
+          yarn wxt submit \
+            --chrome-api-version v2 \
+            --chrome-cancel-pending \
+            --chrome-zip "${ZIP_FILE}" \
+            "${EXTRA_ARGS[@]}"

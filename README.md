@@ -66,3 +66,25 @@ yarn zip
 2. 打开 Chrome 访问 `chrome://extensions`，开启右上角**开发者模式**。
 3. 点击**加载已解压的扩展程序**，选择本项目的 `dist/chrome-mv3` 目录。
 4. 点击扩展图标 → **设置**，选择内置服务商（OpenAI / DeepSeek / Gemini / Anthropic / Magpie / Ollama）或点 **+ 自定义**，填写对应参数（Magpie / Ollama 等本地服务支持免填密钥并一键获取模型列表）。
+
+## 自动发布（GitHub Release & Chrome 应用商店）
+
+推送版本标签即可触发 [.github/workflows/release.yml](./.github/workflows/release.yml)：
+
+1. 更新 `package.json` 中的 `"version"` 字段并提交。
+2. 打标签并推送：`git tag v0.1.1 && git push origin main --tags`。
+
+流水线会自动校验标签与 `package.json` 版本一致、运行 `yarn check`、打包 `dist/nuancely-<version>-chrome.zip`、创建 GitHub Release 并挂载 ZIP 产物。若仓库配置了以下 **GitHub Actions Secrets**（Chrome Web Store API v2），还会自动上传并提交审核；未配置 `CHROME_EXTENSION_ID` 时会自动跳过商店上传，仍可正常发布 GitHub Release：
+
+- `CHROME_EXTENSION_ID`：扩展 ID（首次需手动上传一次商店后获取）
+- `CHROME_PUBLISHER_ID`：开发者后台 Publisher ID
+- `CHROME_SERVICE_ACCOUNT_CLIENT_EMAIL`：Google Cloud 服务账号邮箱
+- `CHROME_SERVICE_ACCOUNT_PRIVATE_KEY`：服务账号 JSON 中的 `private_key`
+
+本地也可运行 `yarn submit:init`、`yarn submit:dry-run` 或 `yarn submit` 进行向导配置与测试。
+
+## 开源许可
+
+本项目基于 [GNU General Public License v3.0 (GPL-3.0)](./LICENSE) 开源。
+
+Copyright © 2026 [PaiJi](https://github.com/PaiJi)

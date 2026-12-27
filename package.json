@@ -3,12 +3,21 @@
   "version": "0.1.0",
   "private": true,
   "description": "Nuancely (知意) - Context-aware AI bilingual & selection web translator.",
+  "license": "GPL-3.0-only",
+  "author": "PaiJi",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/PaiJi/nuancely.git"
+  },
   "type": "module",
   "scripts": {
     "postinstall": "wxt prepare",
     "dev": "wxt",
     "build": "wxt build",
     "zip": "wxt zip",
+    "submit:init": "wxt submit init",
+    "submit:dry-run": "rm -f dist/*-chrome.zip && wxt zip && wxt submit --dry-run --chrome-api-version v2 --chrome-zip dist/*-chrome.zip",
+    "submit": "rm -f dist/*-chrome.zip && wxt zip && wxt submit --chrome-api-version v2 --chrome-zip dist/*-chrome.zip",
     "lint": "oxlint",
     "lint:fix": "oxlint --fix",
     "format": "oxfmt",
