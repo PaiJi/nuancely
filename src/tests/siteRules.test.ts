@@ -143,11 +143,32 @@ describe("parseExternalRulesJson", () => {
         pattern: "liveuamap.com",
         rootsSelector: ".title",
       },
+      {
+        pattern: "://www.youtube.com/live_chat",
+        rootsSelector: "div#items",
+        selector: "span.yt-live-chat-text-message-renderer",
+        autoScan: "false",
+      },
+      {
+        pattern: "://m.youtube.com/",
+        ignoreSelector: "-button",
+      },
+      {
+        pattern: "://www.youtube.com/",
+        rootsSelector:
+          "ytd-page-manager, yt-lockup-view-model, ytm-shorts-lockup-view-model",
+        ignoreSelector: "aside, button, #player, #sort-menu",
+        blockSelector: "yt-lockup-view-model, ytd-post-renderer",
+        selectStyle: "-webkit-line-clamp: unset; max-height: none;",
+        parentStyle: "height: auto;",
+        grandStyle: "max-height: none;",
+      },
     ];
 
     const parsed = parseExternalRulesJson(raw);
-    assert.equal(parsed.length, 2);
+    assert.equal(parsed.length, 5);
     assert.equal(parsed[0]?.excludeSelector, ".time, #footer, p.pinned+p");
+    assert.deepEqual(parsed[0]?.excludeRemove, ["button"]);
     assert.equal(parsed[0]?.fixStyle, ".clamp { max-height: none; }");
     assert.equal(parsed[0]?.selector, undefined);
     assert.equal(parsed[1]?.rootsSelector, ".title");
@@ -158,9 +179,47 @@ describe("parseExternalRulesJson", () => {
       parsed,
     );
     assert.equal(steam.id, "store.steampowered.com");
+    assert.equal(steam.autoScan, true);
     assert.equal(steam.selector, DEFAULT_GLOBAL_RULE.selector);
+    assert.doesNotMatch(steam.excludeSelector, /\bbutton\b/);
     assert.match(steam.excludeSelector, /\.time, #footer, p\.pinned\+p$/);
     assert.equal(steam.fixStyle, ".clamp { max-height: none; }");
+
+    const mYt = resolveSiteRule(
+      "https://m.youtube.com/watch?v=123",
+      "m.youtube.com",
+      parsed,
+    );
+    assert.equal(mYt.id, "m.youtube.com");
+    assert.equal(mYt.autoScan, true);
+    assert.doesNotMatch(mYt.excludeSelector, /\bbutton\b/);
+
+    const yt = resolveSiteRule(
+      "https://www.youtube.com/watch?v=123",
+      "www.youtube.com",
+      parsed,
+    );
+    assert.equal(yt.id, "www.youtube.com");
+    assert.equal(yt.autoScan, true);
+    assert.equal(
+      yt.rootsSelector,
+      "ytd-page-manager, yt-lockup-view-model, ytm-shorts-lockup-view-model",
+    );
+    assert.equal(yt.blockSelector, "yt-lockup-view-model, ytd-post-renderer");
+    assert.equal(
+      yt.selectStyle,
+      "-webkit-line-clamp: unset; max-height: none;",
+    );
+    assert.equal(yt.parentStyle, "height: auto;");
+    assert.equal(yt.grandStyle, "max-height: none;");
+
+    const ytLive = resolveSiteRule(
+      "https://www.youtube.com/live_chat?v=123",
+      "www.youtube.com",
+      parsed,
+    );
+    assert.equal(ytLive.autoScan, false);
+    assert.equal(ytLive.selector, "span.yt-live-chat-text-message-renderer");
   });
 
   it("resolves subscribed rules cleanly and falls back to default", () => {

@@ -6,35 +6,50 @@ export const DEFAULT_RULES_SUBSCRIPTION_URL =
 export interface SiteRule {
   id?: string;
   patterns: string[];
+  autoScan?: boolean;
   rootsSelector?: string;
   selector?: string;
+  blockSelector?: string;
   excludeSelector?: string;
+  excludeRemove?: string[];
   stripSelector?: string;
   injectInsideSelector?: string;
+  selectStyle?: string;
+  parentStyle?: string;
+  grandStyle?: string;
   fixStyle?: string;
 }
 
 export interface ResolvedSiteRule {
   id: string;
+  autoScan: boolean;
   rootsSelector?: string;
   selector: string;
+  blockSelector?: string;
   excludeSelector: string;
   stripSelector?: string;
   injectInsideSelector?: string;
+  selectStyle?: string;
+  parentStyle?: string;
+  grandStyle?: string;
   fixStyle?: string;
 }
+
+export const RULES_SCHEMA_VERSION = 2;
 
 export interface SubscribedRulesState {
   url: string;
   rules: SiteRule[];
   updatedAt: number;
+  version?: number;
 }
 
 export const GLOBAL_BASE_EXCLUDE_SELECTOR =
-  'script, style, noscript, pre, svg, canvas, math, textarea, input, select, button, nav, footer, aside, menu, [contenteditable="true"], [aria-hidden="true"], [role="textbox"], [role="searchbox"], [role="combobox"], [role="toolbar"], [role="menubar"], [role="menu"], [role="tablist"], [role="navigation"]';
+  'script, style, noscript, template, iframe, head, title, meta, link, option, optgroup, pre, svg, canvas, math, textarea, input, select, button, nav, footer, aside, menu, [translate="no"], .notranslate, [contenteditable="true"], [aria-hidden="true"], [role="textbox"], [role="searchbox"], [role="combobox"], [role="toolbar"], [role="menubar"], [role="menu"], [role="tablist"], [role="navigation"]';
 
 export const DEFAULT_GLOBAL_RULE: ResolvedSiteRule = {
   id: "default",
+  autoScan: true,
   selector:
     'p, h1, h2, h3, h4, h5, h6, li, blockquote, dd, dt, figcaption, td, th, [slot="title"]',
   excludeSelector: GLOBAL_BASE_EXCLUDE_SELECTOR,
@@ -87,7 +102,7 @@ function normalizePatterns(raw: string | string[]): string[] {
     .filter((s) => s.length > 0 && s !== "*");
 }
 
-function sanitizeKissSelectorList(raw: string): string {
+function splitSelectorList(raw: string): string[] {
   const parts: string[] = [];
   let buf = "";
   let bracketDepth = 0;
@@ -130,20 +145,49 @@ function sanitizeKissSelectorList(raw: string): string {
     }
   }
   parts.push(buf);
+  return parts;
+}
 
-  const cleaned: string[] = [];
-  for (const part of parts) {
+function parseKissSelectorModifiers(raw: string): {
+  add: string;
+  remove: string[];
+} {
+  const added: string[] = [];
+  const removed: string[] = [];
+  for (const part of splitSelectorList(raw)) {
     let token = part.trim();
-    if (!token || token.startsWith("-")) continue;
+    if (!token) continue;
+    if (token.startsWith("-")) {
+      const rem = token.slice(1).trim();
+      if (rem) removed.push(rem);
+      continue;
+    }
     if (token.startsWith("+")) {
       token = token.slice(1).trim();
     }
     if (token) {
-      cleaned.push(token);
+      added.push(token);
     }
   }
+  return { add: added.join(", "), remove: removed };
+}
 
-  return cleaned.join(", ");
+function sanitizeKissSelectorList(raw: string): string {
+  return parseKissSelectorModifiers(raw).add;
+}
+
+function parseAutoScanFlag(raw: unknown): boolean | undefined {
+  if (typeof raw === "boolean") return raw;
+  if (typeof raw === "string") {
+    const norm = raw.trim().toLowerCase();
+    if (norm === "false") return false;
+    if (norm === "true") return true;
+  }
+  return undefined;
+}
+
+function cleanStyleString(raw: unknown): string {
+  return typeof raw === "string" && raw.trim() ? raw.trim() : "";
 }
 
 export function parseExternalRulesJson(raw: unknown): SiteRule[] {
@@ -172,33 +216,66 @@ export function parseExternalRulesJson(raw: unknown): SiteRule[] {
         typeof obj.rootsSelector === "string"
           ? sanitizeKissSelectorList(obj.rootsSelector)
           : "";
-      const excludeSelector =
-        typeof obj.ignoreSelector === "string"
-          ? sanitizeKissSelectorList(obj.ignoreSelector)
+      const blockSelector =
+        typeof obj.blockSelector === "string"
+          ? sanitizeKissSelectorList(obj.blockSelector)
           : "";
+      const parsedIgnore =
+        typeof obj.ignoreSelector === "string"
+          ? parseKissSelectorModifiers(obj.ignoreSelector)
+          : { add: "", remove: [] };
+      const excludeSelector = parsedIgnore.add;
+      const excludeRemove = parsedIgnore.remove;
+      const autoScan = parseAutoScanFlag(obj.autoScan);
+      const selectStyle = cleanStyleString(obj.selectStyle);
+      const parentStyle = cleanStyleString(obj.parentStyle);
+      const grandStyle = cleanStyleString(obj.grandStyle);
       const fixStyle =
-        typeof obj.fixStyle === "string" && obj.fixStyle.trim()
-          ? obj.fixStyle.trim()
-          : typeof obj.injectCss === "string" && obj.injectCss.trim()
-            ? obj.injectCss.trim()
-            : "";
+        cleanStyleString(obj.fixStyle) || cleanStyleString(obj.injectCss);
 
       if (
         patterns.length === 0 ||
-        (!selector && !rootsSelector && !excludeSelector && !fixStyle)
+        (!selector &&
+          !rootsSelector &&
+          !blockSelector &&
+          !excludeSelector &&
+          excludeRemove.length === 0 &&
+          !selectStyle &&
+          !parentStyle &&
+          !grandStyle &&
+          !fixStyle &&
+          autoScan === undefined)
       ) {
         continue;
       }
 
       const rule: SiteRule = { patterns };
+      if (autoScan !== undefined) {
+        rule.autoScan = autoScan;
+      }
       if (selector) {
         rule.selector = selector;
       }
       if (rootsSelector) {
         rule.rootsSelector = rootsSelector;
       }
+      if (blockSelector) {
+        rule.blockSelector = blockSelector;
+      }
       if (excludeSelector) {
         rule.excludeSelector = excludeSelector;
+      }
+      if (excludeRemove.length > 0) {
+        rule.excludeRemove = excludeRemove;
+      }
+      if (selectStyle) {
+        rule.selectStyle = selectStyle;
+      }
+      if (parentStyle) {
+        rule.parentStyle = parentStyle;
+      }
+      if (grandStyle) {
+        rule.grandStyle = grandStyle;
       }
       if (fixStyle) {
         rule.fixStyle = fixStyle;
@@ -225,6 +302,7 @@ export function parseExternalRulesJson(raw: unknown): SiteRule[] {
 
       const rule: SiteRule = {
         patterns,
+        autoScan: false,
         selector,
       };
       if (typeof obj.id === "string" && obj.id.trim()) {
@@ -259,18 +337,46 @@ export function parseExternalRulesJson(raw: unknown): SiteRule[] {
   return parsed;
 }
 
+function buildExcludeSelector(
+  excludeSelector?: string,
+  excludeRemove?: string[],
+): string {
+  let baseParts = splitSelectorList(GLOBAL_BASE_EXCLUDE_SELECTOR)
+    .map((p) => p.trim())
+    .filter(Boolean);
+
+  if (excludeRemove && excludeRemove.length > 0) {
+    const removeSet = new Set(excludeRemove.map((r) => r.trim().toLowerCase()));
+    baseParts = baseParts.filter((p) => !removeSet.has(p.toLowerCase()));
+  }
+
+  const base = baseParts.join(", ");
+  if (excludeSelector?.trim()) {
+    return base ? `${base}, ${excludeSelector.trim()}` : excludeSelector.trim();
+  }
+  return base;
+}
+
 function finalizeRule(rule: SiteRule, fallbackId: string): ResolvedSiteRule {
-  const mergedExclude = rule.excludeSelector?.trim()
-    ? `${GLOBAL_BASE_EXCLUDE_SELECTOR}, ${rule.excludeSelector.trim()}`
-    : GLOBAL_BASE_EXCLUDE_SELECTOR;
+  const hasExplicitSelector = Boolean(rule.selector?.trim());
+  const autoScan =
+    rule.autoScan !== undefined ? rule.autoScan : !hasExplicitSelector;
 
   return {
     id: rule.id?.trim() || fallbackId,
+    autoScan,
     rootsSelector: rule.rootsSelector,
     selector: rule.selector?.trim() || DEFAULT_GLOBAL_RULE.selector,
-    excludeSelector: mergedExclude,
+    blockSelector: rule.blockSelector,
+    excludeSelector: buildExcludeSelector(
+      rule.excludeSelector,
+      rule.excludeRemove,
+    ),
     stripSelector: rule.stripSelector,
     injectInsideSelector: rule.injectInsideSelector,
+    selectStyle: rule.selectStyle,
+    parentStyle: rule.parentStyle,
+    grandStyle: rule.grandStyle,
     fixStyle: rule.fixStyle,
   };
 }

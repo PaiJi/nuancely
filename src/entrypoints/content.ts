@@ -5,10 +5,10 @@ import ContentOverlay, {
 import overlayCss from "../components/overlay.css?inline";
 import {
   HIDDEN_ORIG_ATTR,
+  applyRuleElementStyles,
   collectRoots,
   discoverTranslatableElements,
   extractSourceText,
-  hideElementNonDestructive,
   hideOriginalInsideElement,
   isHeadingOrTitle,
   restoreOriginalContent,
@@ -272,80 +272,48 @@ function renderTranslationForElement(
   const isTitle = isHeadingOrTitle(el);
 
   if (pageMode === "replace") {
-    if (injectInside) {
-      const directLink =
-        el.tagName !== "A" && !el.closest("a")
-          ? el.querySelector<HTMLAnchorElement>(":scope > a[href]")
-          : null;
-      const node = directLink
-        ? document.createElement("a")
-        : document.createElement("span");
-      node.setAttribute(BILINGUAL_ATTR, "true");
-      node.setAttribute("data-nuancely-state", "done");
-      node.setAttribute("data-nuancely-mode", "replace");
-      if (fingerprint) {
-        node.setAttribute("data-nuancely-for", fingerprint);
-      }
-      if (directLink && node instanceof HTMLAnchorElement) {
-        node.href = directLink.href;
-        if (directLink.target) node.target = directLink.target;
-        if (directLink.rel) node.rel = directLink.rel;
-        try {
-          const linkStyle = window.getComputedStyle(directLink);
-          if (linkStyle.color) node.style.color = linkStyle.color;
-          if (linkStyle.textDecoration) {
-            node.style.textDecoration = linkStyle.textDecoration;
-          }
-        } catch {
-          node.style.color = "inherit";
-        }
-      } else {
-        node.style.color = "inherit";
-      }
-      node.style.font = "inherit";
-      node.style.lineHeight = "inherit";
-      node.style.letterSpacing = "inherit";
-      node.style.opacity = "1";
-      node.style.whiteSpace = "pre-wrap";
-      node.style.wordBreak = "break-word";
-      node.textContent = text;
-      hideOriginalInsideElement(el, BILINGUAL_ATTR);
-      el.appendChild(node);
-      return;
-    }
-
-    const node = document.createElement("div");
+    const directLink =
+      el.tagName !== "A" && !el.closest("a")
+        ? el.querySelector<HTMLAnchorElement>(":scope > a[href]")
+        : null;
+    const node = directLink
+      ? document.createElement("a")
+      : document.createElement("span");
     node.setAttribute(BILINGUAL_ATTR, "true");
     node.setAttribute("data-nuancely-state", "done");
     node.setAttribute("data-nuancely-mode", "replace");
     if (fingerprint) {
       node.setAttribute("data-nuancely-for", fingerprint);
     }
-    node.textContent = text;
-
-    try {
-      const cs = window.getComputedStyle(el);
-      node.style.display = cs.display === "inline" ? "inline" : "block";
-      if (cs.fontFamily) node.style.fontFamily = cs.fontFamily;
-      if (cs.fontSize) node.style.fontSize = cs.fontSize;
-      if (cs.fontWeight) node.style.fontWeight = cs.fontWeight;
-      if (cs.lineHeight) node.style.lineHeight = cs.lineHeight;
-      if (cs.letterSpacing) node.style.letterSpacing = cs.letterSpacing;
-      if (cs.color) node.style.color = cs.color;
-      if (cs.textAlign) node.style.textAlign = cs.textAlign;
-      if (cs.marginTop) node.style.marginTop = cs.marginTop;
-      if (cs.marginBottom) node.style.marginBottom = cs.marginBottom;
-    } catch {
-      node.style.display = "block";
+    if (directLink && node instanceof HTMLAnchorElement) {
+      node.href = directLink.href;
+      if (directLink.target) node.target = directLink.target;
+      if (directLink.rel) node.rel = directLink.rel;
+      try {
+        const linkStyle = window.getComputedStyle(directLink);
+        if (linkStyle.color) node.style.color = linkStyle.color;
+        if (linkStyle.textDecoration) {
+          node.style.textDecoration = linkStyle.textDecoration;
+        }
+      } catch {
+        node.style.color = "inherit";
+      }
+    } else {
+      node.style.color = "inherit";
     }
+    node.style.font = "inherit";
+    node.style.lineHeight = "inherit";
+    node.style.letterSpacing = "inherit";
     node.style.opacity = "1";
     node.style.whiteSpace = "pre-wrap";
     node.style.wordBreak = "break-word";
-
-    el.insertAdjacentElement("afterend", node);
-    hideElementNonDestructive(el);
+    node.textContent = text;
+    hideOriginalInsideElement(el, BILINGUAL_ATTR);
+    el.appendChild(node);
     return;
   }
+
+  applyRuleElementStyles(el, rule);
 
   const node = document.createElement(injectInside ? "span" : "div");
   node.setAttribute(BILINGUAL_ATTR, "true");
@@ -504,6 +472,13 @@ export default defineContentScript({
   matches: ["<all_urls>"],
   cssInjectionMode: "manual",
   async main(ctx) {
+    if (
+      !document.documentElement ||
+      document.documentElement.namespaceURI !== "http://www.w3.org/1999/xhtml"
+    ) {
+      return;
+    }
+
     let settings: NuancelySettings = await getSettings();
     let subscribedRules = (await getSubscribedRules()).rules;
 
@@ -688,86 +663,93 @@ export default defineContentScript({
       syncOverlay();
     }
 
-    const ui = await createShadowRootUi(ctx, {
-      name: "nuancely-selection-ui",
-      position: "overlay",
-      anchor: "html",
-      css: overlayCss,
-      onMount(container) {
-        overlayApp = mount(ContentOverlay, {
-          target: container,
-          props: {
-            initialState: buildOverlayState(),
-            registerUpdater: (fn) => {
-              updateOverlay = fn;
+    let ui: Awaited<ReturnType<typeof createShadowRootUi>>;
+    try {
+      ui = await createShadowRootUi(ctx, {
+        name: "nuancely-selection-ui",
+        position: "overlay",
+        anchor: "html",
+        css: overlayCss,
+        onMount(container) {
+          overlayApp = mount(ContentOverlay, {
+            target: container,
+            props: {
+              initialState: buildOverlayState(),
+              registerUpdater: (fn) => {
+                updateOverlay = fn;
+              },
+              onTranslateClick: () => {
+                void runSelectionTranslation(state.sourceText, state.context, {
+                  x: state.x,
+                  anchorTop: state.anchorTop,
+                  anchorBottom: state.anchorBottom,
+                });
+              },
+              onClosePopover: () => {
+                hidePopover();
+              },
+              onToggleBilingual: () => {
+                toggleBilingual();
+              },
+              onRescanPage: () => {
+                rescanBilingual();
+              },
+              onRetryFailed: () => {
+                retryAllFailed();
+              },
+              onToggleBallMenu: (open) => {
+                ballMenuOpen = open;
+                syncOverlay();
+              },
+              onUpdatePagePrefs: (patch) => {
+                void saveSettings(patch);
+              },
+              onUpdateBallPosition: (side, topPercent) => {
+                settings = {
+                  ...settings,
+                  floatingBallSide: side,
+                  floatingBallTopPercent: topPercent,
+                };
+                syncOverlay();
+                void saveSettings({
+                  floatingBallSide: side,
+                  floatingBallTopPercent: topPercent,
+                });
+              },
+              onHideBallForSite: () => {
+                const host = getCurrentHost();
+                if (!host) return;
+                const nextHosts = Array.from(
+                  new Set([...settings.floatingBallHiddenHosts, host]),
+                );
+                ballMenuOpen = false;
+                settings = { ...settings, floatingBallHiddenHosts: nextHosts };
+                syncOverlay();
+                void saveSettings({ floatingBallHiddenHosts: nextHosts });
+              },
+              onOpenSettings: () => {
+                ballMenuOpen = false;
+                syncOverlay();
+                void requestOpenPopupSettings();
+              },
             },
-            onTranslateClick: () => {
-              void runSelectionTranslation(state.sourceText, state.context, {
-                x: state.x,
-                anchorTop: state.anchorTop,
-                anchorBottom: state.anchorBottom,
-              });
-            },
-            onClosePopover: () => {
-              hidePopover();
-            },
-            onToggleBilingual: () => {
-              toggleBilingual();
-            },
-            onRescanPage: () => {
-              rescanBilingual();
-            },
-            onRetryFailed: () => {
-              retryAllFailed();
-            },
-            onToggleBallMenu: (open) => {
-              ballMenuOpen = open;
-              syncOverlay();
-            },
-            onUpdatePagePrefs: (patch) => {
-              void saveSettings(patch);
-            },
-            onUpdateBallPosition: (side, topPercent) => {
-              settings = {
-                ...settings,
-                floatingBallSide: side,
-                floatingBallTopPercent: topPercent,
-              };
-              syncOverlay();
-              void saveSettings({
-                floatingBallSide: side,
-                floatingBallTopPercent: topPercent,
-              });
-            },
-            onHideBallForSite: () => {
-              const host = getCurrentHost();
-              if (!host) return;
-              const nextHosts = Array.from(
-                new Set([...settings.floatingBallHiddenHosts, host]),
-              );
-              ballMenuOpen = false;
-              settings = { ...settings, floatingBallHiddenHosts: nextHosts };
-              syncOverlay();
-              void saveSettings({ floatingBallHiddenHosts: nextHosts });
-            },
-            onOpenSettings: () => {
-              ballMenuOpen = false;
-              syncOverlay();
-              void requestOpenPopupSettings();
-            },
-          },
-        });
-        return container;
-      },
-      onRemove() {
-        updateOverlay = null;
-        if (overlayApp) {
-          unmount(overlayApp);
-          overlayApp = null;
-        }
-      },
-    });
-    ui.mount();
+          });
+          return container;
+        },
+        onRemove() {
+          updateOverlay = null;
+          if (overlayApp) {
+            unmount(overlayApp);
+            overlayApp = null;
+          }
+        },
+      });
+      ui.mount();
+    } catch {
+      stopWatchingSettings();
+      stopWatchingRules();
+      return;
+    }
 
     function makeCacheKey(text: string): string {
       return `${settings.targetLang}|${settings.translationStyle}|${getPromptSignature(settings)}|${text}`;
@@ -1012,7 +994,8 @@ export default defineContentScript({
         !isTranslatableText(
           text,
           settings.targetLang,
-          activeRule.id !== "default" || isHeadingOrTitle(el),
+          (!activeRule.autoScan && activeRule.id !== "default") ||
+            isHeadingOrTitle(el),
         )
       ) {
         return;
