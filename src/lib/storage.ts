@@ -77,6 +77,16 @@ function resolveSettings(raw: unknown): NuancelySettings {
     systemPrompt,
     stylePrompts,
     floatingBallHiddenHosts,
+    enableYoutubeSubtitles:
+      typeof stored.enableYoutubeSubtitles === "boolean"
+        ? stored.enableYoutubeSubtitles
+        : DEFAULT_SETTINGS.enableYoutubeSubtitles,
+    subtitleAutoEnable:
+      typeof stored.subtitleAutoEnable === "boolean"
+        ? stored.subtitleAutoEnable
+        : DEFAULT_SETTINGS.subtitleAutoEnable,
+    subtitleDisplayMode:
+      stored.subtitleDisplayMode === "replace" ? "replace" : "bilingual",
   };
 }
 
@@ -116,6 +126,7 @@ function resolveSubscribedRules(raw: unknown): SubscribedRulesState {
       url: DEFAULT_RULES_SUBSCRIPTION_URL,
       rules: [],
       updatedAt: 0,
+      version: 0,
     };
   }
   const obj = raw as Partial<SubscribedRulesState>;
@@ -126,6 +137,7 @@ function resolveSubscribedRules(raw: unknown): SubscribedRulesState {
         : DEFAULT_RULES_SUBSCRIPTION_URL,
     rules: Array.isArray(obj.rules) ? obj.rules : [],
     updatedAt: typeof obj.updatedAt === "number" ? obj.updatedAt : 0,
+    version: typeof obj.version === "number" ? obj.version : 0,
   };
 }
 

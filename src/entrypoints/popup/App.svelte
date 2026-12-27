@@ -101,6 +101,9 @@
       selectionTranslationStyle: source.selectionTranslationStyle,
       quickTargetLang: source.quickTargetLang,
       quickTranslationStyle: source.quickTranslationStyle,
+      enableYoutubeSubtitles: source.enableYoutubeSubtitles,
+      subtitleAutoEnable: source.subtitleAutoEnable,
+      subtitleDisplayMode: source.subtitleDisplayMode,
     };
   }
 
@@ -1550,6 +1553,90 @@
                 {/if}
               </div>
             {/if}
+          </section>
+
+          <section
+            class="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 space-y-3.5"
+          >
+            <label
+              class="flex items-center justify-between gap-2 cursor-pointer"
+            >
+              <div>
+                <h2 class="text-sm font-semibold">YouTube 双语字幕</h2>
+                <p
+                  class="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400"
+                >
+                  在播放器控制栏 CC 旁显示双语字幕开关
+                </p>
+              </div>
+              <input
+                type="checkbox"
+                bind:checked={draftSettings.enableYoutubeSubtitles}
+                class="h-4 w-4 rounded border-slate-300 accent-[#0F2B46] dark:accent-[#5BA4E6]"
+              />
+            </label>
+
+            <div
+              class="space-y-2.5 pt-2.5 border-t border-slate-100 dark:border-slate-800 {!draftSettings.enableYoutubeSubtitles
+                ? 'opacity-45 pointer-events-none'
+                : ''}"
+            >
+              <div class="space-y-1.5">
+                <span
+                  class="block text-[11px] font-medium text-slate-600 dark:text-slate-300"
+                >
+                  字幕显示模式
+                </span>
+                <div class="grid grid-cols-2 gap-1.5">
+                  <button
+                    type="button"
+                    onclick={() =>
+                      (draftSettings.subtitleDisplayMode = "bilingual")
+                    }
+                    class="rounded-lg px-2 py-1.5 text-[11px] font-medium transition cursor-pointer {draftSettings.subtitleDisplayMode ===
+                    'bilingual'
+                      ? 'bg-[#0F2B46] text-white dark:bg-[#1D5B96]/35 dark:text-sky-100 dark:ring-1 dark:ring-[#5BA4E6]/45'
+                      : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'}"
+                  >
+                    双语（译文在上）
+                  </button>
+                  <button
+                    type="button"
+                    onclick={() =>
+                      (draftSettings.subtitleDisplayMode = "replace")
+                    }
+                    class="rounded-lg px-2 py-1.5 text-[11px] font-medium transition cursor-pointer {draftSettings.subtitleDisplayMode ===
+                    'replace'
+                      ? 'bg-[#0F2B46] text-white dark:bg-[#1D5B96]/35 dark:text-sky-100 dark:ring-1 dark:ring-[#5BA4E6]/45'
+                      : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'}"
+                  >
+                    仅显示译文
+                  </button>
+                </div>
+              </div>
+
+              <label
+                class="flex items-center justify-between gap-2 pt-1 cursor-pointer"
+              >
+                <div>
+                  <span
+                    class="block text-[11px] font-medium text-slate-700 dark:text-slate-200"
+                  >
+                    自动开启双语字幕
+                  </span>
+                  <span
+                    class="block text-[10px] text-slate-500 dark:text-slate-400"
+                  >
+                    默认手动点击开关，避免看每个视频自动消耗额度
+                  </span>
+                </div>
+                <input
+                  type="checkbox"
+                  bind:checked={draftSettings.subtitleAutoEnable}
+                  class="h-4 w-4 rounded border-slate-300 accent-[#0F2B46] dark:accent-[#5BA4E6]"
+                />
+              </label>
+            </div>
           </section>
         {:else if activeSettingsSection === "selection"}
           <section

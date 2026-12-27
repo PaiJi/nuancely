@@ -6,6 +6,8 @@ export type BilingualBlockStyle = "accent" | "underline";
 
 export type PageTranslationMode = "bilingual" | "replace";
 
+export type SubtitleDisplayMode = "bilingual" | "replace";
+
 export type SelectionTriggerMode = "icon" | "instant";
 
 export type FloatingBallSide = "left" | "right" | "top" | "bottom";
@@ -159,6 +161,9 @@ export interface NuancelySettings {
   selectionTranslationStyle: TranslationStyle;
   quickTargetLang: TargetLanguage;
   quickTranslationStyle: TranslationStyle;
+  enableYoutubeSubtitles: boolean;
+  subtitleAutoEnable: boolean;
+  subtitleDisplayMode: SubtitleDisplayMode;
 }
 
 export const DEFAULT_SETTINGS: NuancelySettings = {
@@ -180,6 +185,9 @@ export const DEFAULT_SETTINGS: NuancelySettings = {
   selectionTranslationStyle: "nuanced",
   quickTargetLang: "zh-CN",
   quickTranslationStyle: "nuanced",
+  enableYoutubeSubtitles: true,
+  subtitleAutoEnable: false,
+  subtitleDisplayMode: "bilingual",
 };
 
 export function getActiveProvider(settings: NuancelySettings): ProviderConfig {

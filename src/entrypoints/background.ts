@@ -1,5 +1,8 @@
 import { sendTabMessage } from "../lib/messaging.ts";
-import { DEFAULT_RULES_SUBSCRIPTION_URL } from "../lib/siteRules.ts";
+import {
+  DEFAULT_RULES_SUBSCRIPTION_URL,
+  RULES_SCHEMA_VERSION,
+} from "../lib/siteRules.ts";
 import {
   getSettings,
   getSubscribedRules,
@@ -23,7 +26,12 @@ async function syncRulesFromUrl(rawUrl: string) {
     return { count: 0, updatedAt: 0, error: res.error };
   }
   const updatedAt = Date.now();
-  await saveSubscribedRules({ url, rules: res.rules, updatedAt });
+  await saveSubscribedRules({
+    url,
+    rules: res.rules,
+    updatedAt,
+    version: RULES_SCHEMA_VERSION,
+  });
   return { count: res.rules.length, updatedAt };
 }
 
@@ -31,7 +39,10 @@ function ensureInitialSubscribedRules() {
   if (initialRulesSyncPromise) return initialRulesSyncPromise;
   initialRulesSyncPromise = getSubscribedRules()
     .then(async (stored) => {
-      if (stored.rules.length === 0 && stored.updatedAt === 0) {
+      if (
+        (stored.rules.length === 0 && stored.updatedAt === 0) ||
+        stored.version !== RULES_SCHEMA_VERSION
+      ) {
         await syncRulesFromUrl(stored.url || DEFAULT_RULES_SUBSCRIPTION_URL);
       }
     })
