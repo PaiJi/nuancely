@@ -389,6 +389,7 @@ export default defineContentScript({
       translator = new SubtitleTranslationManager({
         cues: track.cues,
         targetLang: settings.targetLang,
+        sourceLang: track.lang,
         videoTitle: getVideoTitle(),
         translateBatch: (items, pageTitle) =>
           requestBatchTranslation({

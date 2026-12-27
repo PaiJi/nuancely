@@ -1,9 +1,49 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import type { SubtitleCue } from "../lib/subtitleParser.ts";
-import { SubtitleTranslationManager } from "../lib/subtitleTranslator.ts";
+import {
+  SubtitleTranslationManager,
+  isSameLanguageCode,
+} from "../lib/subtitleTranslator.ts";
+
+describe("isSameLanguageCode", () => {
+  it("matches YouTube track language codes against supported target languages", () => {
+    assert.equal(isSameLanguageCode("en", "en"), true);
+    assert.equal(isSameLanguageCode("en-US", "en"), true);
+    assert.equal(isSameLanguageCode("zh-Hans", "zh-CN"), true);
+    assert.equal(isSameLanguageCode("zh-CN", "zh-CN"), true);
+    assert.equal(isSameLanguageCode("zh-Hant", "zh-CN"), false);
+    assert.equal(isSameLanguageCode("ja", "ja"), true);
+    assert.equal(isSameLanguageCode("fr-FR", "fr"), true);
+    assert.equal(isSameLanguageCode("es-419", "es"), true);
+    assert.equal(isSameLanguageCode("en", "zh-CN"), false);
+  });
+});
 
 describe("SubtitleTranslationManager", () => {
+  it("skips provider calls when sourceLang already matches targetLang", async () => {
+    const cues: SubtitleCue[] = [
+      { id: 0, startMs: 0, endMs: 4000, text: "Already in English" },
+      { id: 1, startMs: 4000, endMs: 8000, text: "Second English line" },
+    ];
+    let called = 0;
+    const manager = new SubtitleTranslationManager({
+      cues,
+      sourceLang: "en-US",
+      targetLang: "en",
+      translateBatch: async () => {
+        called += 1;
+        return { translations: [], provider: "mock", isMock: false };
+      },
+    });
+
+    manager.prioritizeAround(500);
+    await new Promise((r) => setTimeout(r, 10));
+
+    assert.equal(called, 0);
+    assert.equal(manager.getTranslation(0), "Already in English");
+    assert.equal(manager.getTranslation(1), "Second English line");
+  });
   it("prioritizes cues within the sliding window around playback time and caches results", async () => {
     const cues: SubtitleCue[] = [
       { id: 0, startMs: 0, endMs: 5000, text: "First line" },

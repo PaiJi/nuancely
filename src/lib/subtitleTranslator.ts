@@ -5,6 +5,7 @@ import type { TargetLanguage, TranslateBatchResult } from "./types.ts";
 export interface SubtitleTranslatorOptions {
   cues: SubtitleCue[];
   targetLang: TargetLanguage;
+  sourceLang?: string;
   videoTitle?: string;
   batchSize?: number;
   maxConcurrent?: number;
@@ -17,6 +18,21 @@ export interface SubtitleTranslatorOptions {
   onError?: (error: string) => void;
 }
 
+export function isSameLanguageCode(
+  sourceLang: string | undefined,
+  targetLang: TargetLanguage,
+): boolean {
+  const src = sourceLang?.trim().toLowerCase().replaceAll("_", "-") ?? "";
+  if (!src) return false;
+  const tgt = targetLang.toLowerCase();
+  if (src === tgt) return true;
+  if (tgt === "zh-cn") {
+    return src === "zh" || src === "zh-hans" || src.startsWith("zh-cn");
+  }
+  const tgtBase = tgt.split("-")[0] ?? tgt;
+  return src === tgtBase || src.startsWith(`${tgtBase}-`);
+}
+
 const DEFAULT_BATCH_SIZE = 10;
 const DEFAULT_MAX_CONCURRENT = 2;
 const DEFAULT_WINDOW_AHEAD_MS = 90_000;
@@ -25,6 +41,7 @@ const WINDOW_BEHIND_MS = 2_000;
 export class SubtitleTranslationManager {
   private readonly cues: SubtitleCue[];
   private readonly targetLang: TargetLanguage;
+  private readonly isSourceSameAsTarget: boolean;
   private readonly videoTitle?: string;
   private readonly batchSize: number;
   private readonly maxConcurrent: number;
@@ -44,6 +61,10 @@ export class SubtitleTranslationManager {
   constructor(options: SubtitleTranslatorOptions) {
     this.cues = options.cues;
     this.targetLang = options.targetLang;
+    this.isSourceSameAsTarget = isSameLanguageCode(
+      options.sourceLang,
+      options.targetLang,
+    );
     this.videoTitle = options.videoTitle;
     this.batchSize = Math.max(1, options.batchSize ?? DEFAULT_BATCH_SIZE);
     this.maxConcurrent = Math.max(
@@ -116,7 +137,10 @@ export class SubtitleTranslationManager {
       ) {
         continue;
       }
-      if (isSameTargetLanguage(cue.text, this.targetLang)) {
+      if (
+        this.isSourceSameAsTarget ||
+        isSameTargetLanguage(cue.text, this.targetLang)
+      ) {
         this.translations.set(cue.id, cue.text);
         continue;
       }
