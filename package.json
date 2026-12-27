@@ -1,0 +1,37 @@
+{
+  "name": "nuancely",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Nuancely (知意) - Context-aware AI bilingual & selection web translator.",
+  "type": "module",
+  "scripts": {
+    "postinstall": "wxt prepare",
+    "dev": "wxt",
+    "build": "wxt build",
+    "zip": "wxt zip",
+    "lint": "oxlint",
+    "lint:fix": "oxlint --fix",
+    "format": "oxfmt",
+    "format:check": "oxfmt --check",
+    "typecheck": "wxt prepare && svelte-check --tsconfig ./tsconfig.json",
+    "test": "node --test src/tests/*.test.ts",
+    "check": "yarn lint && yarn format:check && yarn typecheck && yarn test && yarn build"
+  },
+  "dependencies": {
+    "svelte": "^5.63.0"
+  },
+  "devDependencies": {
+    "@sveltejs/ts-content-mapper": "^0.2.2",
+    "@tailwindcss/vite": "^4.3.5",
+    "@types/node": "^26.6.12",
+    "@wxt-dev/module-svelte": "^2.0.5",
+    "oxfmt": "^0.84.0",
+    "oxlint": "^1.99.0",
+    "svelte-check": "^4.8.2",
+    "tailwindcss": "^4.3.5",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6",
+    "wxt": "^0.21.5"
+  },
+  "packageManager": "yarn@4.19.0"
+}

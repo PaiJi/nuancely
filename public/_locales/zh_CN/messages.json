@@ -1,0 +1,17 @@
+{
+  "extName": {
+    "message": "知意 Nuancely - AI 语境双语网页与划词翻译"
+  },
+  "extShortName": {
+    "message": "知意"
+  },
+  "extDescription": {
+    "message": "不止译字，更知真意。超级简单易用的AI网页翻译扩展"
+  },
+  "cmdToggleBilingual": {
+    "message": "切换当前网页双语对照翻译"
+  },
+  "ctxTranslateSelection": {
+    "message": "使用知意 (Nuancely) 翻译选中文本"
+  }
+}

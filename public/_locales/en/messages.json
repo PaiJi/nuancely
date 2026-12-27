@@ -1,0 +1,17 @@
+{
+  "extName": {
+    "message": "Nuancely - Context-Aware AI Web Translator"
+  },
+  "extShortName": {
+    "message": "Nuancely"
+  },
+  "extDescription": {
+    "message": "Beyond words, capture the nuance. A super simple, easy-to-use AI web translation extension."
+  },
+  "cmdToggleBilingual": {
+    "message": "Toggle bilingual translation on current page"
+  },
+  "ctxTranslateSelection": {
+    "message": "Translate selection with Nuancely"
+  }
+}
